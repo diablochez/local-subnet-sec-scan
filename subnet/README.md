@@ -82,20 +82,3 @@ The site:
 pytest -q
 ```
 
-## Publish To GitHub
-
-Suggested first push flow:
-
-```bash
-git init
-git add .
-git commit -m "Initial local subnet security scanner"
-git branch -M main
-git remote add origin <your-repo-url>
-git push -u origin main
-```
-
-Notes:
-
-- `.gitignore` excludes local reports and virtual env files by default.
-- Keep scan authorization warnings and defensive-only scope in the project description.
