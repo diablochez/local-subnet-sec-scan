@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local Subnet Scan Report Viewer</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; line-height: 1.4; }
+    .cards { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 12px; min-width: 140px; }
+    .high { color: #b00020; }
+    .medium { color: #a16207; }
+    .low { color: #166534; }
+    table { border-collapse: collapse; width: 100%; margin-top: 16px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; vertical-align: top; }
+    th { background: #f6f6f6; }
+    .muted { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Local Subnet Scan Report Viewer</h1>
+  <p class="muted">Loads scanner JSON reports from the <code>reports/</code> folder.</p>
+
+  <form method="get">
+    <label for="report">Select report:</label>
+    <select id="report" name="report">
+      {% for name in report_files %}
+      <option value="{{ name }}" {% if selected_report == name %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+    <label for="severity">Severity:</label>
+    <select id="severity" name="severity">
+      <option value="all" {% if severity_filter == "all" %}selected{% endif %}>all</option>
+      <option value="high" {% if severity_filter == "high" %}selected{% endif %}>high</option>
+      <option value="medium" {% if severity_filter == "medium" %}selected{% endif %}>medium</option>
+      <option value="low" {% if severity_filter == "low" %}selected{% endif %}>low</option>
+      <option value="unknown" {% if severity_filter == "unknown" %}selected{% endif %}>unknown</option>
+    </select>
+    <label for="only_with_findings">
+      <input
+        id="only_with_findings"
+        type="checkbox"
+        name="only_with_findings"
+        value="1"
+        {% if only_with_findings %}checked{% endif %}
+      >
+      Only hosts with findings
+    </label>
+    <button type="submit">Load</button>
+  </form>
+
+  {% if error %}
+    <p class="high">{{ error }}</p>
+  {% endif %}
+
+  {% if not report_files %}
+    <p>No reports found. Run the scanner CLI first to generate JSON files.</p>
+  {% elif summary %}
+    <div class="cards">
+      <div class="card"><strong>Hosts</strong><br>{{ summary.host_count }}</div>
+      <div class="card"><strong>Total findings</strong><br>{{ summary.total_findings }}</div>
+      <div class="card high"><strong>High</strong><br>{{ summary.severity_counts.high }}</div>
+      <div class="card medium"><strong>Medium</strong><br>{{ summary.severity_counts.medium }}</div>
+      <div class="card low"><strong>Low</strong><br>{{ summary.severity_counts.low }}</div>
+      <div class="card"><strong>Unknown</strong><br>{{ summary.severity_counts.unknown }}</div>
+    </div>
+    {% if delta_summary %}
+    <div class="cards">
+      <div class="card"><strong>New since previous</strong><br>{{ delta_summary.new_findings }}</div>
+      <div class="card"><strong>Resolved since previous</strong><br>{{ delta_summary.resolved_findings }}</div>
+      <div class="card"><strong>Unchanged findings</strong><br>{{ delta_summary.unchanged_findings }}</div>
+    </div>
+    {% endif %}
+
+    <h2>Hosts and Vulnerability Findings</h2>
+    <p class="muted">Showing {{ report_data.hosts|length }} host(s) after filters.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Host</th>
+          <th>Hostname</th>
+          <th>Open Ports</th>
+          <th>Risk Score</th>
+          <th>Top Severity</th>
+          <th>Findings</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for host in report_data.hosts %}
+        <tr>
+          <td>{{ host.host }}</td>
+          <td>{{ host.hostname if host.hostname else "unknown" }}</td>
+          <td>{{ host.open_ports | join(", ") if host.open_ports else "none" }}</td>
+          <td>{{ host.risk_score if host.risk_score is defined else 0 }}</td>
+          <td class="{{ host.top_severity }}">{{ host.top_severity }}</td>
+          <td>
+            {% if host.findings %}
+              <ul>
+                {% for finding in host.findings %}
+                <li>
+                  <strong>[{{ finding.severity|upper }}]</strong>
+                  {{ finding.title }} ({{ finding.service }})<br>
+                  <span class="muted">{{ finding.details }}</span><br>
+                  <span class="muted">Fix: {{ finding.remediation }}</span>
+                </li>
+                {% endfor %}
+              </ul>
+            {% else %}
+              none
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+</body>
+</html>
